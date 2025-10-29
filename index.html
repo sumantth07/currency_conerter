@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Currency Converter</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // Custom configuration for Tailwind to use the Inter font
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            'inter': ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center font-inter p-4">
+
+  <!-- Main Converter Card -->
+  <div class="bg-white p-6 sm:p-8 rounded-xl shadow-lg w-full max-w-md">
+
+    <header class="text-center mb-6">
+      <h1 class="text-3xl font-bold text-gray-800">Currency Converter</h1>
+    </header>
+
+    <main>
+      <!-- The form is the main part of the application -->
+      <form id="converter-form" class="space-y-5">
+
+        <!-- Amount Input -->
+        <div class="form-group">
+          <label for="amount" class="block text-sm font-medium text-gray-700">Amount</label>
+          <input id="amount" name="amount" type="number" value="100" required
+            class="w-full mt-1 p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg"
+          >
+        </div>
+
+        <!-- Currency Row (From, Swap, To) -->
+        <div class="grid grid-cols-5 gap-2 items-end">
+          
+          <!-- From Currency -->
+          <div class="form-group col-span-2 space-y-1">
+            <label for="currency-from" class="block text-sm font-medium text-gray-700">From</label>
+            <select id="currency-from" name="currency-from"
+              class="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="USD">USD - US Dollar</option>
+              <option value="INR" selected>INR - Indian Rupee</option>
+              <option value="EUR">EUR - Euro</option>
+              <option value="GBP">GBP - British Pound</option>
+              <option value="JPY">JPY - Japanese Yen</option>
+            </select>
+          </div>
+          
+          <!-- Swap Button -->
+          <div class="col-span-1 flex justify-center">
+            <button type="button" id="swap-button" aria-label="Swap currencies"
+              class="p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+            </button>
+          </div>
+
+          <!-- To Currency -->
+          <div class="form-group col-span-2 space-y-1">
+            <label for="currency-to" class="block text-sm font-medium text-gray-700">To</label>
+            <select id="currency-to" name="currency-to"
+              class="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="USD" selected>USD - US Dollar</option>
+              <option value="INR">INR - Indian Rupee</option>
+              <option value="EUR">EUR - Euro</option>
+              <option value="GBP">GBP - British Pound</option>
+              <option value="JPY">JPY - Japanese Yen</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button id="submit-button" type="submit"
+          class="w-full bg-blue-600 text-white p-3 rounded-md font-semibold hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center"
+        >
+          <!-- The text inside the button will be changed by JS during loading -->
+          <span id="button-text">Convert</span>
+          <!-- Loading spinner (hidden by default) -->
+          <svg id="loading-spinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </button>
+      </form>
+
+      <!-- Result Area (Hidden by default) -->
+      <div id="result-container" class="mt-6 p-4 bg-gray-50 rounded-md text-center hidden">
+        <p id="result-from-to" class="text-lg text-gray-600 mb-1"></p>
+        <p id="result-value" class="text-4xl font-bold text-gray-900"></p>
+        <p id="exchange-rate" class="text-sm text-gray-500 mt-2"></p>
+      </div>
+
+      <!-- Error Message Area (Hidden by default) -->
+      <div id="error-container" class="mt-4 p-3 bg-red-100 text-red-700 rounded-md text-center hidden">
+        <!-- Error message will be inserted here -->
+      </div>
+    </main>
+  </div>
+
+  <!--
+    This script replaces the 'money.js' file.
+    It contains all the logic to make the converter interactive.
+  -->
+  <script>
+    // --- MOCK EXCHANGE RATES (for simulation) ---
+    // In a real app, you'd get this from an API.
+    const MOCK_RATES = {
+      "INR": { "USD": 0.012, "EUR": 0.011, "GBP": 0.0094, "JPY": 1.79 },
+      "USD": { "INR": 83.61, "EUR": 0.92, "GBP": 0.79, "JPY": 149.72 },
+      "EUR": { "INR": 90.58, "USD": 1.08, "GBP": 0.86, "JPY": 162.23 },
+      "GBP": { "INR": 105.51, "USD": 1.26, "EUR": 1.16, "JPY": 188.94 },
+      "JPY": { "INR": 0.56, "USD": 0.0067, "EUR": 0.0062, "GBP": 0.0053 }
+    };
+
+    // --- DOM Element Selection ---
+    const form = document.getElementById('converter-form');
+    const amountInput = document.getElementById('amount');
+    const fromSelect = document.getElementById('currency-from');
+    const toSelect = document.getElementById('currency-to');
+    const swapButton = document.getElementById('swap-button');
+    const submitButton = document.getElementById('submit-button');
+    const buttonText = document.getElementById('button-text');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    
+    const resultContainer = document.getElementById('result-container');
+    const resultFromTo = document.getElementById('result-from-to');
+    const resultValue = document.getElementById('result-value');
+    const exchangeRate = document.getElementById('exchange-rate');
+    
+    const errorContainer = document.getElementById('error-container');
+
+    // --- Helper Functions ---
+
+    /**
+     * Simulates fetching an exchange rate from an API.
+     * @param {string} from - The currency to convert from (e.g., "INR")
+     * @param {string} to - The currency to convert to (e.g., "USD")
+     * @returns {Promise<number>} - A promise that resolves with the exchange rate.
+     */
+    function fakeApiFetch(from, to) {
+      return new Promise((resolve, reject) => {
+        // Simulate a network delay of 1 second
+        setTimeout(() => {
+          try {
+            if (from === to) {
+              resolve(1);
+              return;
+            }
+            const rate = MOCK_RATES[from][to];
+            if (rate) {
+              resolve(rate);
+            } else {
+              reject(new Error("Exchange rate not found."));
+            }
+          } catch (error) {
+            reject(new Error("Error fetching rates."));
+          }
+        }, 1000);
+      });
+    }
+
+    /**
+     * Formats a number into a currency string.
+     * @param {number} number - The number to format.
+     * @param {string} currency - The currency code (e.g., "USD").
+     * @returns {string} - A formatted currency string.
+     */
+    function formatCurrency(number, currency) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: currency,
+        maximumFractionDigits: 2,
+      }).format(number);
+    }
+    
+    /**
+     * Toggles the UI into a loading state.
+     * @param {boolean} isLoading - Whether to show the loading state.
+     */
+    function setLoadingState(isLoading) {
+      submitButton.disabled = isLoading;
+      if (isLoading) {
+        buttonText.textContent = "Converting...";
+        loadingSpinner.classList.remove('hidden');
+      } else {
+        buttonText.textContent = "Convert";
+        loadingSpinner.classList.add('hidden');
+      }
+    }
+    
+    /**
+     * Hides all feedback containers.
+     */
+    function hideFeedback() {
+        resultContainer.classList.add('hidden');
+        errorContainer.classList.add('hidden');
+    }
+
+    // --- Event Listeners ---
+
+    /**
+     * Handles the form submission.
+     */
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); // Prevent the form from actually submitting
+      
+      hideFeedback();
+      setLoadingState(true);
+
+      const amount = parseFloat(amountInput.value);
+      const fromCurrency = fromSelect.value;
+      const toCurrency = toSelect.value;
+
+      if (isNaN(amount) || amount <= 0) {
+        errorContainer.textContent = "Please enter a valid amount greater than 0.";
+        errorContainer.classList.remove('hidden');
+        setLoadingState(false);
+        return;
+      }
+
+      try {
+        // 1. Get the exchange rate
+        const rate = await fakeApiFetch(fromCurrency, toCurrency);
+        
+        // 2. Perform the conversion
+        const convertedAmount = amount * rate;
+        
+        // 3. Get the inverse rate for display
+        const inverseRate = 1 / rate;
+
+        // 4. Update the UI
+        resultFromTo.textContent = `${amount} ${fromCurrency} =`;
+        resultValue.textContent = formatCurrency(convertedAmount, toCurrency);
+        exchangeRate.textContent = `1 ${toCurrency} = ${inverseRate.toFixed(4)} ${fromCurrency}`;
+        
+        resultContainer.classList.remove('hidden');
+
+      } catch (error) {
+        // Handle errors from the "API"
+        errorContainer.textContent = error.message;
+        errorContainer.classList.remove('hidden');
+      } finally {
+        // This runs whether the try block succeeded or failed
+        setLoadingState(false);
+      }
+    });
+
+    /**
+     * Handles the swap button click.
+     */
+    swapButton.addEventListener('click', () => {
+      // Swap the values of the two select boxes
+      const temp = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = temp;
+
+      // Optional: trigger a new conversion instantly
+      // form.dispatchEvent(new Event('submit'));
+    });
+    
+    // Hide feedback if any form values change
+    amountInput.addEventListener('input', hideFeedback);
+    fromSelect.addEventListener('change', hideFeedback);
+    toSelect.addEventListener('change', hideFeedback);
+
+  </script>
+</body>
+</html>
